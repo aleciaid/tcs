@@ -2,25 +2,34 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { errorMessage, getCounts, listAllTickets, updateTicket } from './api'
 import type { TicketQuery } from './api'
 import { ApiKeyModal } from './components/ApiKeyModal'
+import { CheckoutModal } from './components/CheckoutModal'
 import { CreateTicketModal } from './components/CreateTicketModal'
 import { FilterBar } from './components/FilterBar'
 import { Pagination } from './components/Pagination'
+import { ReportsModal } from './components/ReportsModal'
+import { ShiftBar } from './components/ShiftBar'
 import { StatusChart } from './components/StatusChart'
 import { StatusSummary } from './components/StatusSummary'
 import { StatusTrend } from './components/StatusTrend'
 import { TicketList } from './components/TicketList'
 import { ToastStack, type ToastMessage } from './components/Toast'
 import { useLocalStorage } from './hooks/useLocalStorage'
+import { useSavedReports } from './hooks/useSavedReports'
 import { useTickets } from './hooks/useTickets'
 import { downloadCsv, ticketsToCsv } from './lib/csv'
 import { periodLabel, periodRange, type PeriodKey } from './lib/period'
+import type { DailyReport } from './lib/shift'
 import type { StatusCounts, TicketStatus } from './types'
 import { STATUS_META } from './types'
 
 export default function App() {
   const [apiKey, setApiKey] = useLocalStorage('api_key', '')
+  const [checkedInAt, setCheckedInAt, clearCheckedInAt] = useLocalStorage('shift_checked_in_at', '')
+  const { reports, add: addReport, remove: removeReport } = useSavedReports()
   const [keyModalOpen, setKeyModalOpen] = useState(false)
   const [createOpen, setCreateOpen] = useState(false)
+  const [checkoutOpen, setCheckoutOpen] = useState(false)
+  const [reportsOpen, setReportsOpen] = useState(false)
   const [period, setPeriod] = useState<PeriodKey>('all')
   const [exporting, setExporting] = useState(false)
   const [query, setQuery] = useState<TicketQuery>({
@@ -146,6 +155,21 @@ export default function App() {
     [setApiKey, addToast],
   )
 
+  const checkIn = useCallback(() => {
+    setCheckedInAt(new Date().toISOString())
+    addToast('success', 'Checked in')
+  }, [setCheckedInAt, addToast])
+
+  const saveShiftReport = useCallback(
+    (report: DailyReport) => {
+      addReport(report)
+      clearCheckedInAt()
+      setCheckoutOpen(false)
+      addToast('success', 'Shift report saved')
+    },
+    [addReport, clearCheckedInAt, addToast],
+  )
+
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/90 backdrop-blur">
@@ -186,6 +210,16 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-5xl space-y-3 px-4 py-4 pb-24">
+        {apiKey && (
+          <ShiftBar
+            checkedInAt={checkedInAt}
+            reportsCount={reports.length}
+            onCheckIn={checkIn}
+            onCheckOut={() => setCheckoutOpen(true)}
+            onOpenReports={() => setReportsOpen(true)}
+          />
+        )}
+
         <StatusSummary
           counts={counts}
           loading={!!apiKey && counts === null}
@@ -269,6 +303,21 @@ export default function App() {
         apiKey={apiKey}
         onClose={() => setCreateOpen(false)}
         onCreated={handleCreated}
+      />
+
+      <CheckoutModal
+        open={checkoutOpen}
+        apiKey={apiKey}
+        checkedInAt={checkedInAt}
+        onClose={() => setCheckoutOpen(false)}
+        onSave={saveShiftReport}
+      />
+
+      <ReportsModal
+        open={reportsOpen}
+        reports={reports}
+        onClose={() => setReportsOpen(false)}
+        onDelete={removeReport}
       />
 
       <ToastStack toasts={toasts} onDismiss={dismissToast} />

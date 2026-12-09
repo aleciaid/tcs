@@ -1,5 +1,6 @@
 import type { Ticket } from '../types.ts'
 import { priorityMeta, statusMeta } from '../types.ts'
+import type { DailyReport } from './shift.ts'
 
 const HEADERS = ['ID', 'Subject', 'Status', 'Priority', 'Customer ID', 'Created at', 'Updated at', 'Notes']
 
@@ -21,6 +22,26 @@ export function ticketsToCsv(tickets: Ticket[]): string {
         t.created_at ?? '',
         t.updated_at ?? '',
         t.notes ?? '',
+      ]
+        .map(csvCell)
+        .join(','),
+    )
+  }
+  return lines.join('\r\n')
+}
+
+export function reportTicketsToCsv(report: DailyReport): string {
+  const headers = ['ID', 'Subject', 'Status', 'Priority', 'Created at', 'Duration (minutes)']
+  const lines = [headers.join(',')]
+  for (const row of report.tickets) {
+    lines.push(
+      [
+        row.id,
+        row.subject,
+        statusMeta(row.status).label,
+        priorityMeta(row.priority).label,
+        row.createdAt ?? '',
+        row.durationMinutes ?? '',
       ]
         .map(csvCell)
         .join(','),

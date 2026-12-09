@@ -2,8 +2,9 @@ import assert from 'node:assert'
 import { parseTicketPage, unwrapEntity } from '../src/lib/parse.ts'
 import { priorityMeta, statusMeta } from '../src/types.ts'
 import { periodRange } from '../src/lib/period.ts'
-import { ticketsToCsv } from '../src/lib/csv.ts'
+import { ticketsToCsv, reportTicketsToCsv } from '../src/lib/csv.ts'
 import { buildTrend } from '../src/lib/trend.ts'
+import { buildDailyReport, formatMinutes } from '../src/lib/shift.ts'
 
 
 const laravel = {
@@ -91,6 +92,43 @@ assert.equal(wide.buckets.reduce((sum, b) => sum + b.total, 0), 3)
 const weekly = buildTrend(trendTickets, '2026-11-01', '2026-12-31')
 assert.equal(weekly.size, 'week')
 assert.ok(weekly.buckets.length >= 9)
+
+const shiftTickets = [
+  {
+    id: 1,
+    subject: 'x',
+    status: 'resolved',
+    priority: 'low',
+    created_at: '2026-12-09T08:00:00',
+    updated_at: '2026-12-09T09:00:00',
+  },
+  {
+    id: 2,
+    subject: 'y',
+    status: 'closed',
+    priority: 'high',
+    created_at: '2026-12-09T10:00:00',
+    updated_at: '2026-12-09T12:00:00',
+  },
+  { id: 3, subject: 'z', status: 'open', priority: 'low', created_at: '2026-12-09T11:00:00' },
+  { id: 4, subject: 'old', status: 'open', priority: 'low', created_at: '2026-12-08T11:00:00' },
+]
+const report = buildDailyReport(
+  shiftTickets,
+  '2026-12-09T07:30:00',
+  new Date('2026-12-09T17:00:00'),
+)
+assert.equal(report.total, 3)
+assert.equal(report.counts.resolved, 1)
+assert.equal(report.counts.closed, 1)
+assert.equal(report.counts.open, 1)
+assert.equal(report.resolved, 2)
+assert.equal(report.averageMinutes, 90)
+assert.equal(report.shiftMinutes, 570)
+assert.equal(formatMinutes(90), '1h 30m')
+assert.equal(formatMinutes(45), '45m')
+assert.equal(formatMinutes(null), '—')
+assert.ok(reportTicketsToCsv(report).includes('Duration (minutes)'))
 
 console.log('parse checks passed')
 
